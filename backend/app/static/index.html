@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fluxo de Caixa - Edu & Fernanda</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <style>
+        body { background: #0f0f1a; color: #e0e0e0; }
+        .card { background: #1a1a2e; border: 1px solid #2a2a4a; border-radius: 12px; }
+        .card-header { background: #16213e; border-bottom: 1px solid #2a2a4a; color: #a0a0ff; }
+        .balance-positive { color: #4ade80; }
+        .balance-negative { color: #f87171; }
+        .nav-tabs .nav-link { color: #8892b0; }
+        .nav-tabs .nav-link.active { background: #1a1a2e; border-color: #2a2a4a; color: #a0a0ff; }
+        .table { color: #e0e0e0; }
+        .table-hover tbody tr:hover { background: #1f1f3a; }
+        .btn-primary { background: #4f46e5; border-color: #4f46e5; }
+        .btn-primary:hover { background: #6366f1; border-color: #6366f1; }
+        .badge-income { background: #065f46; color: #6ee7b7; }
+        .badge-expense { background: #7f1d1d; color: #fca5a5; }
+        .stat-card { transition: transform 0.2s; }
+        .stat-card:hover { transform: translateY(-2px); }
+        #sidebar { background: #1a1a2e; border-right: 1px solid #2a2a4a; min-height: 100vh; }
+        .sidebar-link { color: #8892b0; text-decoration: none; padding: 10px 16px; display: block; border-radius: 8px; margin: 2px 8px; }
+        .sidebar-link:hover, .sidebar-link.active { background: #2a2a4a; color: #a0a0ff; }
+        .sidebar-link i { margin-right: 8px; }
+        .whatsapp-hint { background: #1a3a1a; border: 1px solid #2a5a2a; border-radius: 8px; padding: 12px; font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <div id="sidebar" class="col-md-2 d-none d-md-block p-3">
+                <h5 class="text-center mb-4 mt-2" style="color:#a0a0ff;">
+                    <i class="bi bi-cash-stack"></i> Fluxo Caixa
+                </h5>
+                <a class="sidebar-link active" onclick="showPage('dashboard')" id="link-dashboard">
+                    <i class="bi bi-speedometer2"></i> Dashboard
+                </a>
+                <a class="sidebar-link" onclick="showPage('transactions')" id="link-transactions">
+                    <i class="bi bi-list-ul"></i> Lançamentos
+                </a>
+                <a class="sidebar-link" onclick="showPage('categories')" id="link-categories">
+                    <i class="bi bi-tags"></i> Categorias
+                </a>
+                <a class="sidebar-link" onclick="showPage('goals')" id="link-goals">
+                    <i class="bi bi-bullseye"></i> Metas
+                </a>
+                <a class="sidebar-link" onclick="showPage('reports')" id="link-reports">
+                    <i class="bi bi-graph-up"></i> Relatórios
+                </a>
+                <a class="sidebar-link" onclick="showPage('import')" id="link-import">
+                    <i class="bi bi-upload"></i> Importar
+                </a>
+                <hr style="border-color:#2a2a4a;">
+                <div class="whatsapp-hint">
+                    <i class="bi bi-whatsapp text-success"></i> <strong>Comandos WhatsApp</strong><br>
+                    <small>#saldo - Saldo atual<br>#receita R$ descrição cat:nome<br>#despesa R$ descrição cat:nome<br>#resumo - Resumo do mês</small>
+                </div>
+            </div>
+            <div class="col-md-10 ms-auto p-4">
+                <button class="btn d-md-none mb-3" style="background:#1a1a2e;border:1px solid #2a2a4a;" onclick="toggleMobileMenu()">
+                    <i class="bi bi-list"></i> Menu
+                </button>
+
+                <div id="page-dashboard" class="page-content">
+                    <h4 class="mb-4"><i class="bi bi-speedometer2"></i> Dashboard</h4>
+                    <div class="row mb-4" id="summary-cards"></div>
+                    <div class="row">
+                        <div class="col-md-8 mb-4">
+                            <div class="card">
+                                <div class="card-header">Saldo Mensal</div>
+                                <div class="card-body"><canvas id="balanceChart" height="250"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-4">
+                            <div class="card">
+                                <div class="card-header">Gastos por Categoria</div>
+                                <div class="card-body"><canvas id="categoryChart" height="250"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between">
+                            <span>Últimos Lançamentos</span>
+                            <a href="#" onclick="showPage('transactions')" style="color:#a0a0ff;">Ver todos</a>
+                        </div>
+                        <div class="card-body p-0">
+                            <table class="table table-dark table-hover mb-0" id="recent-transactions">
+                                <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Valor</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="page-transactions" class="page-content d-none">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h4><i class="bi bi-list-ul"></i> Lançamentos</h4>
+                        <button class="btn btn-primary" onclick="showTransactionModal()"><i class="bi bi-plus-lg"></i> Novo</button>
+                    </div>
+                    <div class="card">
+                        <div class="card-body p-0">
+                            <table class="table table-dark table-hover mb-0" id="transactions-table">
+                                <thead>
+                                    <tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Categoria</th><th>Pessoa</th><th>Valor</th><th>Ações</th></tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="page-categories" class="page-content d-none">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h4><i class="bi bi-tags"></i> Categorias</h4>
+                        <button class="btn btn-primary" onclick="showCategoryModal()"><i class="bi bi-plus-lg"></i> Nova</button>
+                    </div>
+                    <div class="row" id="categories-list"></div>
+                </div>
+
+                <div id="page-goals" class="page-content d-none">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h4><i class="bi bi-bullseye"></i> Metas Financeiras</h4>
+                        <button class="btn btn-primary" onclick="showGoalModal()"><i class="bi bi-plus-lg"></i> Nova Meta</button>
+                    </div>
+                    <div class="row" id="goals-list"></div>
+                </div>
+
+                <div id="page-reports" class="page-content d-none">
+                    <h4 class="mb-4"><i class="bi bi-graph-up"></i> Relatórios</h4>
+                    <div class="card mb-4">
+                        <div class="card-header">Histórico de Saldo</div>
+                        <div class="card-body"><canvas id="historyChart" height="200"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">Resumo Mensal</div>
+                        <div class="card-body"><canvas id="monthlyChart" height="200"></canvas></div>
+                    </div>
+                </div>
+
+                <div id="page-import" class="page-content d-none">
+                    <h4 class="mb-4"><i class="bi bi-upload"></i> Importar Planilha</h4>
+                    <div class="card">
+                        <div class="card-body">
+                            <p>Importe dados da sua planilha Excel (.xlsx) para o sistema.</p>
+                            <form id="importForm">
+                                <input type="file" class="form-control mb-3" id="xlsxFile" accept=".xlsx">
+                                <button type="submit" class="btn btn-primary"><i class="bi bi-upload"></i> Importar</button>
+                            </form>
+                            <div id="importResult" class="mt-3"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="transactionModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content" style="background:#1a1a2e;">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="transactionModalTitle">Nova Transação</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="transactionForm">
+                        <input type="hidden" id="txnId">
+                        <div class="mb-3">
+                            <label>Tipo</label>
+                            <select class="form-control" id="txnType" required>
+                                <option value="receita">Receita</option>
+                                <option value="despesa">Despesa</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label>Valor (R$)</label>
+                            <input type="number" step="0.01" class="form-control" id="txnAmount" required>
+                        </div>
+                        <div class="mb-3">
+                            <label>Descrição</label>
+                            <input type="text" class="form-control" id="txnDescription">
+                        </div>
+                        <div class="mb-3">
+                            <label>Categoria</label>
+                            <select class="form-control" id="txnCategory"></select>
+                        </div>
+                        <div class="mb-3">
+                            <label>Data</label>
+                            <input type="date" class="form-control" id="txnDate">
+                        </div>
+                        <div class="mb-3">
+                            <label>Pessoa</label>
+                            <select class="form-control" id="txnPerson">
+                                <option value="">--</option>
+                                <option value="Edu">Edu</option>
+                                <option value="Fernanda">Fernanda</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveTransaction()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="categoryModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content" style="background:#1a1a2e;">
+                <div class="modal-header">
+                    <h5 class="modal-title">Nova Categoria</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="categoryForm">
+                        <input type="hidden" id="catId">
+                        <div class="mb-3">
+                            <label>Nome</label>
+                            <input type="text" class="form-control" id="catName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label>Tipo</label>
+                            <select class="form-control" id="catType" required>
+                                <option value="receita">Receita</option>
+                                <option value="despesa">Despesa</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label>Orçamento Mensal (R$)</label>
+                            <input type="number" step="0.01" class="form-control" id="catBudget">
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveCategory()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="goalModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content" style="background:#1a1a2e;">
+                <div class="modal-header">
+                    <h5 class="modal-title">Nova Meta</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="goalForm">
+                        <input type="hidden" id="goalId">
+                        <div class="mb-3">
+                            <label>Nome da Meta</label>
+                            <input type="text" class="form-control" id="goalName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label>Valor Alvo (R$)</label>
+                            <input type="number" step="0.01" class="form-control" id="goalTarget" required>
+                        </div>
+                        <div class="mb-3">
+                            <label>Valor Atual (R$)</label>
+                            <input type="number" step="0.01" class="form-control" id="goalCurrent" value="0">
+                        </div>
+                        <div class="mb-3">
+                            <label>Prazo</label>
+                            <input type="date" class="form-control" id="goalDeadline">
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button class="btn btn-primary" onclick="saveGoal()">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API = '';
+        let balanceChart, categoryChart, historyChart, monthlyChart;
+
+        function showPage(page) {
+            document.querySelectorAll('.page-content').forEach(p => p.classList.add('d-none'));
+            document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active'));
+            document.getElementById(`page-${page}`).classList.remove('d-none');
+            const link = document.getElementById(`link-${page}`);
+            if (link) link.classList.add('active');
+            if (page === 'dashboard') loadDashboard();
+            if (page === 'transactions') loadTransactions();
+            if (page === 'categories') loadCategories();
+            if (page === 'goals') loadGoals();
+            if (page === 'reports') loadReports();
+        }
+
+        async function api(url, options = {}) {
+            const res = await fetch(`${API}${url}`, {
+                headers: { 'Content-Type': 'application/json', ...options.headers },
+                ...options,
+            });
+            if (!res.ok) throw new Error(await res.text());
+            if (res.status === 204) return null;
+            return res.json();
+        }
+
+        function toggleMobileMenu() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('d-none');
+            sidebar.classList.toggle('d-md-block');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDashboard();
+            document.getElementById('txnDate').value = new Date().toISOString().split('T')[0];
+        });
+
+        async function loadSummary() {
+            const data = await api('/transactions/summary');
+            document.getElementById('summary-cards').innerHTML = `
+                <div class="col-md-4 mb-3">
+                    <div class="card stat-card">
+                        <div class="card-body text-center">
+                            <small class="text-muted">Saldo do Mês</small>
+                            <h3 class="${data.saldo >= 0 ? 'balance-positive' : 'balance-negative'}">R$ ${data.saldo.toFixed(2)}</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <div class="card stat-card">
+                        <div class="card-body text-center">
+                            <small class="text-muted">Receitas</small>
+                            <h3 class="balance-positive">R$ ${data.total_receitas.toFixed(2)}</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <div class="card stat-card">
+                        <div class="card-body text-center">
+                            <small class="text-muted">Despesas</small>
+                            <h3 class="balance-negative">R$ ${data.total_despesas.toFixed(2)}</h3>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function loadDashboard() {
+            await loadSummary();
+            loadRecentTransactions();
+            loadBalanceChart();
+            loadCategoryChart();
+        }
+
+        async function loadRecentTransactions() {
+            const data = await api('/transactions?limit=5');
+            const tbody = document.querySelector('#recent-transactions tbody');
+            tbody.innerHTML = data.map(t => `
+                <tr>
+                    <td>${t.trans_date}</td>
+                    <td>${t.description || '-'}</td>
+                    <td><span class="badge ${t.type === 'receita' ? 'badge-income' : 'badge-expense'}">${t.category_name || '-'}</span></td>
+                    <td class="${t.type === 'receita' ? 'balance-positive' : 'balance-negative'}">R$ ${t.amount.toFixed(2)}</td>
+                </tr>
+            `).join('');
+        }
+
+        let balanceChartInstance = null;
+        async function loadBalanceChart() {
+            const data = await api('/reports/balance?months=6');
+            if (balanceChartInstance) balanceChartInstance.destroy();
+            const ctx = document.getElementById('balanceChart').getContext('2d');
+            balanceChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.mes),
+                    datasets: [
+                        { label: 'Receitas', data: data.map(d => d.receitas), backgroundColor: '#4ade80' },
+                        { label: 'Despesas', data: data.map(d => d.despesas), backgroundColor: '#f87171' },
+                    ],
+                },
+                options: { responsive: true, plugins: { legend: { labels: { color: '#e0e0e0' } } } },
+            });
+        }
+
+        let categoryChartInstance = null;
+        async function loadCategoryChart() {
+            const data = await api('/transactions/summary');
+            const cats = data.categorias.slice(0, 8);
+            const colors = ['#4f46e5','#7c3aed','#ec4899','#f43f5e','#f97316','#eab308','#22d3ee','#34d399'];
+            if (categoryChartInstance) categoryChartInstance.destroy();
+            const ctx = document.getElementById('categoryChart').getContext('2d');
+            categoryChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: cats.map(c => c.name),
+                    datasets: [{ data: cats.map(c => c.total), backgroundColor: colors.slice(0, cats.length) }],
+                },
+                options: { responsive: true, plugins: { legend: { labels: { color: '#e0e0e0', font: { size: 10 } } } } },
+            });
+        }
+
+        async function loadTransactions() {
+            const data = await api('/transactions?limit=500');
+            const tbody = document.querySelector('#transactions-table tbody');
+            tbody.innerHTML = data.map(t => `
+                <tr>
+                    <td>${t.trans_date}</td>
+                    <td><span class="badge ${t.type === 'receita' ? 'badge-income' : 'badge-expense'}">${t.type}</span></td>
+                    <td>${t.description || '-'}</td>
+                    <td>${t.category_name || '-'}</td>
+                    <td>${t.person || '-'}</td>
+                    <td class="${t.type === 'receita' ? 'balance-positive' : 'balance-negative'}">R$ ${t.amount.toFixed(2)}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteTransaction(${t.id})"><i class="bi bi-trash"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function showTransactionModal(editId = null) {
+            document.getElementById('transactionModalTitle').textContent = editId ? 'Editar Transação' : 'Nova Transação';
+            document.getElementById('txnId').value = editId || '';
+            document.getElementById('txnDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('txnAmount').value = '';
+            document.getElementById('txnDescription').value = '';
+            document.getElementById('txnPerson').value = '';
+            document.getElementById('txnType').value = 'receita';
+
+            const cats = await api('/categories');
+            const sel = document.getElementById('txnCategory');
+            sel.innerHTML = '<option value="">Sem categoria</option>' + cats.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+
+            if (editId) {
+                const txns = await api('/transactions');
+                const t = txns.find(x => x.id === editId);
+                if (t) {
+                    document.getElementById('txnType').value = t.type;
+                    document.getElementById('txnAmount').value = t.amount;
+                    document.getElementById('txnDescription').value = t.description || '';
+                    document.getElementById('txnCategory').value = t.category_id || '';
+                    document.getElementById('txnDate').value = t.trans_date;
+                    document.getElementById('txnPerson').value = t.person || '';
+                }
+            }
+
+            new bootstrap.Modal(document.getElementById('transactionModal')).show();
+        }
+
+        async function saveTransaction() {
+            const id = document.getElementById('txnId').value;
+            const data = {
+                type: document.getElementById('txnType').value,
+                amount: parseFloat(document.getElementById('txnAmount').value),
+                description: document.getElementById('txnDescription').value,
+                category_id: parseInt(document.getElementById('txnCategory').value) || null,
+                trans_date: document.getElementById('txnDate').value,
+                person: document.getElementById('txnPerson').value || null,
+            };
+            if (id) {
+                await api(`/transactions/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+            } else {
+                await api('/transactions', { method: 'POST', body: JSON.stringify(data) });
+            }
+            bootstrap.Modal.getInstance(document.getElementById('transactionModal')).hide();
+            loadTransactions();
+            loadDashboard();
+        }
+
+        async function deleteTransaction(id) {
+            if (!confirm('Excluir esta transação?')) return;
+            await api(`/transactions/${id}`, { method: 'DELETE' });
+            loadTransactions();
+            loadDashboard();
+        }
+
+        async function loadCategories() {
+            const data = await api('/categories');
+            const container = document.getElementById('categories-list');
+            const receitas = data.filter(c => c.type === 'receita');
+            const despesas = data.filter(c => c.type === 'despesa');
+            container.innerHTML = `
+                <div class="col-md-6 mb-4">
+                    <div class="card">
+                        <div class="card-header"><i class="bi bi-arrow-up-circle text-success"></i> Receitas</div>
+                        <div class="card-body">
+                            ${receitas.length ? receitas.map(c => `
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span>${c.name}</span>
+                                    <span><small class="text-muted">R$ ${(c.budget || 0).toFixed(2)}</small>
+                                    <button class="btn btn-sm btn-outline-danger ms-2" onclick="deleteCategory(${c.id})"><i class="bi bi-trash"></i></button></span>
+                                </div>
+                            `).join('') : '<p class="text-muted">Nenhuma categoria</p>'}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-4">
+                    <div class="card">
+                        <div class="card-header"><i class="bi bi-arrow-down-circle text-danger"></i> Despesas</div>
+                        <div class="card-body">
+                            ${despesas.length ? despesas.map(c => `
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span>${c.name}</span>
+                                    <span><small class="text-muted">R$ ${(c.budget || 0).toFixed(2)}</small>
+                                    <button class="btn btn-sm btn-outline-danger ms-2" onclick="deleteCategory(${c.id})"><i class="bi bi-trash"></i></button></span>
+                                </div>
+                            `).join('') : '<p class="text-muted">Nenhuma categoria</p>'}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function showCategoryModal() {
+            document.getElementById('catId').value = '';
+            document.getElementById('catName').value = '';
+            document.getElementById('catType').value = 'despesa';
+            document.getElementById('catBudget').value = '';
+            new bootstrap.Modal(document.getElementById('categoryModal')).show();
+        }
+
+        async function saveCategory() {
+            const id = document.getElementById('catId').value;
+            const data = {
+                name: document.getElementById('catName').value,
+                type: document.getElementById('catType').value,
+                budget: parseFloat(document.getElementById('catBudget').value) || 0,
+            };
+            if (id) {
+                await api(`/categories/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+            } else {
+                await api('/categories', { method: 'POST', body: JSON.stringify(data) });
+            }
+            bootstrap.Modal.getInstance(document.getElementById('categoryModal')).hide();
+            loadCategories();
+        }
+
+        async function deleteCategory(id) {
+            if (!confirm('Excluir esta categoria?')) return;
+            await api(`/categories/${id}`, { method: 'DELETE' });
+            loadCategories();
+        }
+
+        async function loadGoals() {
+            const data = await api('/goals');
+            const container = document.getElementById('goals-list');
+            if (!data.length) {
+                container.innerHTML = '<div class="col-12"><p class="text-muted">Nenhuma meta cadastrada.</p></div>';
+                return;
+            }
+            container.innerHTML = data.map(g => {
+                const pct = g.progress_pct || 0;
+                const color = pct >= 100 ? 'bg-success' : pct >= 50 ? 'bg-warning' : 'bg-primary';
+                return `
+                    <div class="col-md-6 mb-3">
+                        <div class="card">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between">
+                                    <h6>${g.name}</h6>
+                                    <small class="text-muted">${g.progress_pct.toFixed(1)}%</small>
+                                </div>
+                                <div class="progress mb-2" style="height:8px;">
+                                    <div class="progress-bar ${color}" style="width:${Math.min(pct, 100)}%"></div>
+                                </div>
+                                <small>R$ ${g.current_amount.toFixed(2)} / R$ ${g.target_amount.toFixed(2)}</small>
+                                ${g.deadline ? `<br><small class="text-muted">Prazo: ${g.deadline}</small>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function showGoalModal() {
+            document.getElementById('goalId').value = '';
+            document.getElementById('goalName').value = '';
+            document.getElementById('goalTarget').value = '';
+            document.getElementById('goalCurrent').value = '0';
+            document.getElementById('goalDeadline').value = '';
+            new bootstrap.Modal(document.getElementById('goalModal')).show();
+        }
+
+        async function saveGoal() {
+            const id = document.getElementById('goalId').value;
+            const data = {
+                name: document.getElementById('goalName').value,
+                target_amount: parseFloat(document.getElementById('goalTarget').value),
+                current_amount: parseFloat(document.getElementById('goalCurrent').value) || 0,
+                deadline: document.getElementById('goalDeadline').value || null,
+            };
+            if (id) {
+                await api(`/goals/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+            } else {
+                await api('/goals', { method: 'POST', body: JSON.stringify(data) });
+            }
+            bootstrap.Modal.getInstance(document.getElementById('goalModal')).hide();
+            loadGoals();
+        }
+
+        let historyChartInstance = null;
+        let monthlyChartInstance = null;
+        async function loadReports() {
+            const data = await api('/reports/balance?months=12');
+            if (historyChartInstance) historyChartInstance.destroy();
+            const ctx1 = document.getElementById('historyChart').getContext('2d');
+            historyChartInstance = new Chart(ctx1, {
+                type: 'line',
+                data: {
+                    labels: data.map(d => d.mes),
+                    datasets: [{
+                        label: 'Saldo',
+                        data: data.map(d => d.saldo),
+                        borderColor: '#4f46e5',
+                        backgroundColor: 'rgba(79,70,229,0.1)',
+                        fill: true,
+                    }],
+                },
+                options: { responsive: true, plugins: { legend: { labels: { color: '#e0e0e0' } } } },
+            });
+
+            if (monthlyChartInstance) monthlyChartInstance.destroy();
+            const ctx2 = document.getElementById('monthlyChart').getContext('2d');
+            monthlyChartInstance = new Chart(ctx2, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.mes),
+                    datasets: [
+                        { label: 'Receitas', data: data.map(d => d.receitas), backgroundColor: '#4ade80' },
+                        { label: 'Despesas', data: data.map(d => d.despesas), backgroundColor: '#f87171' },
+                    ],
+                },
+                options: { responsive: true, plugins: { legend: { labels: { color: '#e0e0e0' } } } },
+            });
+        }
+
+        document.getElementById('importForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const file = document.getElementById('xlsxFile').files[0];
+            if (!file) return;
+            const formData = new FormData();
+            formData.append('file', file);
+            const res = await fetch(`${API}/reports/import-xlsx`, { method: 'POST', body: formData });
+            const result = await res.json();
+            document.getElementById('importResult').innerHTML =
+                `<div class="alert alert-success">Importado: ${result.transacoes_criadas} transações!</div>`;
+            loadDashboard();
+        });
+    </script>
+</body>
+</html>
